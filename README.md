@@ -81,21 +81,22 @@ Live Share cocok untuk debugging atau pairing singkat. Gunakan GitHub untuk peru
 
 1. **Backup terlebih dahulu** jika server sudah mempunyai data SIGAP. Jangan mengimpor skema baru ke database operasional lama.
 2. Buat database target `sigap_cwe`, lalu impor [database.sql](./database.sql) melalui phpMyAdmin atau MySQL CLI. File tersebut tidak membuat akun admin ber-password bawaan; data stok awal bernilai nol dan harus diisi Admin Logistik.
-3. Pada XAMPP, konfigurasi privat di `C:\xampp\private\sigap-config.php` dibaca otomatis oleh `api/config.php`; isi menggunakan akun database khusus aplikasi yang berhak minimum. Pada lingkungan lain, atur `SIGAP_CONFIG_PATH` ke file konfigurasi privat berdasarkan `api/config.example.php`. Jangan bagikan atau unggah konfigurasi berisi kredensial.
-4. Dari folder proyek, jalankan server uji lokal:
+3. **Opsional untuk demo lokal:** pada database kosong setelah impor skema, impor [database-demo-seed.sql](./database-demo-seed.sql). Seed ini menambah mahasiswa, kuota, stok, dan pengajuan fiktif. Password mahasiswa dibuat sebagai hash acak tanpa password yang diketahui; buat password mereka melalui Admin sebelum menguji login. Jangan jalankan seed ini pada database produksi.
+4. Pada XAMPP, konfigurasi privat di `C:\xampp\private\sigap-config.php` dibaca otomatis oleh `api/config.php`; isi menggunakan akun database khusus aplikasi yang berhak minimum. Pada lingkungan lain, atur `SIGAP_CONFIG_PATH` ke file konfigurasi privat berdasarkan `api/config.example.php`. Jangan bagikan atau unggah konfigurasi berisi kredensial.
+5. Dari folder proyek, jalankan server uji lokal:
 
    ```powershell
    & 'C:\xampp\php\php.exe' -S 127.0.0.1:8000 -t 'C:\path\ke\folder\proyek'
    ```
 
    Buka `http://127.0.0.1:8000/sigap.html`; jangan membuka halaman langsung melalui `file://`.
-5. Buat admin dengan skrip interaktif berikut. Gunakan password unik minimal 12 karakter dan jalankan hanya pada perangkat/terminal tepercaya:
+6. Buat admin dengan skrip interaktif berikut. Gunakan password unik minimal 12 karakter dan jalankan hanya pada perangkat/terminal tepercaya:
 
    ```powershell
    & 'C:\xampp\php\php.exe' scripts/create_admin.php
    ```
 
-6. Login sebagai Admin Logistik. Periksa katalog, masukkan stok aktual per ukuran, tambahkan atau impor mahasiswa, lalu buat kuota tahun ajaran yang benar sebelum mahasiswa mengajukan.
+7. Login sebagai Admin Logistik. Periksa katalog, masukkan stok aktual per ukuran, tambahkan atau impor mahasiswa, lalu buat kuota tahun ajaran yang benar sebelum mahasiswa mengajukan.
 
 ## Memindahkan data instalasi lama
 
