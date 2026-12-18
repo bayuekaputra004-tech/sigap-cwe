@@ -274,6 +274,7 @@
   function enhanceTables(root) {
     if (typeof window.DataTable !== "function") return;
     root.querySelectorAll("table").forEach(function (table) {
+      if (!table.getClientRects().length) return;
       const initialized = typeof window.DataTable.isDataTable === "function" &&
         window.DataTable.isDataTable(table);
       if (!initialized) {
@@ -527,6 +528,7 @@
     document.getElementById("bulk-quota-year").value = masterData.academicYear;
     renderMasterTables();
     renderAdminSummary();
+    invalidateReport("Data master berubah. Tampilkan laporan kembali untuk memuat stok terbaru.");
   }
 
   function fillForm(form, record) {
@@ -621,6 +623,8 @@
 
   function renderReport(data) {
     reportData = data;
+    document.getElementById("print-report").disabled = false;
+    document.getElementById("export-report-csv").disabled = false;
     const summary = data.summary;
     const reportSummary = document.getElementById("report-summary");
     reportSummary.textContent =
@@ -630,9 +634,10 @@
     announceInlineNotification(reportSummary);
     const table = document.getElementById("report-table");
     renderDataTable(table, data.rows.length
-      ? '<table><thead><tr><th>Tanggal pengajuan</th><th>Kode</th><th>NIM</th><th>Mahasiswa</th><th>Jurusan</th><th>Kelas</th><th>Seragam</th><th>Ukuran</th><th>Jumlah</th><th>Status</th><th>Catatan</th></tr></thead><tbody>' +
+      ? '<table><thead><tr><th>Tanggal pengajuan</th><th>Tanggal penyerahan</th><th>Kode</th><th>NIM</th><th>Mahasiswa</th><th>Jurusan</th><th>Kelas</th><th>Seragam</th><th>Ukuran</th><th>Jumlah</th><th>Status</th><th>Catatan</th></tr></thead><tbody>' +
         data.rows.map(function (row) {
-          return '<tr><td>' + escapeHtml(row.createdAt) + '</td><td>' + escapeHtml(row.code) +
+          return '<tr><td>' + escapeHtml(row.createdAt) + '</td><td>' +
+            escapeHtml(row.handedOverAt || "—") + '</td><td>' + escapeHtml(row.code) +
             '</td><td>' + escapeHtml(row.nim) + '</td><td>' + escapeHtml(row.student) +
             '</td><td>' + escapeHtml(row.program) + '</td><td>' + escapeHtml(row.class) +
             '</td><td>' + escapeHtml(row.uniform) + '</td><td>' + escapeHtml(row.size) +
@@ -650,6 +655,18 @@
             '</td><td>' + (stock.low ? "Stok menipis" : "—") + '</td></tr>';
         }).join("") + '</tbody></table>'
       : '<div class="empty-state">Belum ada data stok.</div>');
+  }
+
+  function invalidateReport(message) {
+    if (!reportData) return;
+    reportData = null;
+    document.getElementById("print-report").disabled = true;
+    document.getElementById("export-report-csv").disabled = true;
+    document.getElementById("report-summary").textContent = message;
+    document.getElementById("report-table").innerHTML =
+      '<div class="empty-state">' + escapeHtml(message) + "</div>";
+    document.getElementById("stock-report-table").innerHTML =
+      '<div class="empty-state">Tampilkan laporan untuk memuat rekap stok terbaru.</div>';
   }
 
   async function loadReport() {
@@ -725,6 +742,7 @@
   async function loadRequests() {
     const data = await api("api/requests.php");
     requests = data.requests || [];
+    invalidateReport("Data pengajuan berubah. Tampilkan laporan kembali sebelum mencetak atau mengekspor.");
     if (currentUser && currentUser.role === "admin") renderAdminTable();
     else renderStudentTable();
   }
@@ -1054,6 +1072,12 @@
     if (button.dataset.recordAction === "delete") await deleteMasterRecord(resource, id);
   });
 
+  adminMaster.querySelectorAll("details.master-accordion").forEach(function (section) {
+    section.addEventListener("toggle", function () {
+      if (section.open) enhanceTables(section);
+    });
+  });
+
   document.getElementById("refresh-master").addEventListener("click", async function () {
     try {
       await Promise.all([loadMasterData(), loadRequests()]);
@@ -1125,12 +1149,29 @@
     try {
       await loadReport();
     } catch (error) {
+      reportData = null;
+      document.getElementById("print-report").disabled = true;
+      document.getElementById("export-report-csv").disabled = true;
+      document.getElementById("report-summary").textContent = "";
       document.getElementById("report-table").innerHTML =
         '<div class="empty-state" role="alert">' + escapeHtml(error.message) + "</div>";
+      document.getElementById("stock-report-table").innerHTML =
+        '<div class="empty-state">Rekap stok belum tersedia.</div>';
     }
   });
 
+  const reportForm = document.getElementById("report-form");
+  ["input", "change"].forEach(function (eventName) {
+    reportForm.addEventListener(eventName, function () {
+      invalidateReport("Filter berubah. Tampilkan laporan kembali sebelum mencetak atau mengekspor.");
+    });
+  });
+
   document.getElementById("print-report").addEventListener("click", function () {
+    if (!reportData) {
+      notify("Tampilkan laporan terlebih dahulu", "", "info");
+      return;
+    }
     const instances = Array.from(document.querySelectorAll("#report-table table, #stock-report-table table"))
       .map(function (table) {
         const instance = dataTableInstances.get(table);
