@@ -341,15 +341,12 @@
   }
 
   function renderUniformOptions(options) {
-    stockOptions = options.filter(function (item) {
-      const quota = getQuotaForStock(item);
-      return quota && Number(quota.remaining) > 0;
-    });
+    stockOptions = options;
     const names = Array.from(new Set(stockOptions.map(function (item) { return item.name; })));
     uniformSelect.replaceChildren(new Option("Pilih seragam", ""));
     names.forEach(function (name) { uniformSelect.add(new Option(name, name)); });
     if (!names.length) {
-      uniformSelect.replaceChildren(new Option("Tidak ada kuota tersedia", ""));
+      uniformSelect.replaceChildren(new Option("Belum ada jenis seragam", ""));
     }
     updateSizeOptions();
   }
@@ -357,15 +354,22 @@
   function updateSizeOptions() {
     const selectedSize = sizeSelect.value;
     const available = stockOptions.filter(function (item) {
-      return item.name === uniformSelect.value;
+      return item.name === uniformSelect.value && item.size;
     });
     sizeSelect.replaceChildren(new Option(uniformSelect.value ? "Pilih ukuran" : "Pilih seragam dahulu", ""));
+    if (uniformSelect.value && !available.length) {
+      const option = new Option("Ukuran belum didata", "");
+      option.disabled = true;
+      sizeSelect.add(option);
+    }
     available.forEach(function (item) {
       const quota = getQuotaForStock(item);
       const remaining = quota ? Number(quota.remaining) : 0;
-      const disabled = !item.active || item.hasActiveRequest ||
+      const disabled = !quota || !item.active || item.hasActiveRequest ||
         Number(item.available) < 1 || remaining < 1;
       const parts = [item.size, "stok " + Number(item.available)];
+      if (!quota) parts.push("Kuota belum tersedia");
+      else if (remaining < 1) parts.push("Kuota habis");
       if (!item.active) parts.push("Nonaktif");
       else if (item.hasActiveRequest) parts.push("Pengajuan aktif");
       else if (Number(item.available) < 1) parts.push("Habis");
@@ -373,16 +377,25 @@
       option.disabled = disabled;
       sizeSelect.add(option);
     });
-    if (available.some(function (item) { return item.size === selectedSize; })) {
-      sizeSelect.value = selectedSize;
-    }
-    const selectedStock = available.find(function (item) { return item.size === selectedSize; });
+    const selectedStock = available.find(function (item) {
+      return item.size === selectedSize;
+    });
     const quota = selectedStock ? getQuotaForStock(selectedStock) : null;
-    const max = selectedStock
-      ? Math.min(5, Number(selectedStock.available), Number(quota ? quota.remaining : 0))
-      : 5;
-    quantityInput.max = String(Math.max(1, max));
+    const canRequest = selectedStock && quota && selectedStock.active &&
+      !selectedStock.hasActiveRequest && Number(selectedStock.available) > 0 &&
+      Number(quota.remaining) > 0;
+    if (canRequest) {
+      sizeSelect.value = selectedSize;
+    } else {
+      sizeSelect.value = "";
+    }
+    const max = canRequest
+      ? Math.min(5, Number(selectedStock.available), Number(quota.remaining))
+      : 1;
+    quantityInput.disabled = !canRequest;
+    quantityInput.max = String(max);
     if (Number(quantityInput.value) > max) quantityInput.value = String(Math.max(1, max));
+    if (!canRequest) quantityInput.value = "1";
   }
 
   async function loadOptions() {
@@ -762,13 +775,19 @@
     if (!isAdmin) {
       document.getElementById("full-name").value = user.name || "";
       document.getElementById("identity").value = user.identifier || "";
-      document.getElementById("study-program").value = user.program || "";
+      const studyProgram = document.getElementById("study-program");
+      const program = user.program || "";
+      if (program && !Array.from(studyProgram.options).some(function (option) {
+        return option.value === program;
+      })) {
+        studyProgram.add(new Option(program, program));
+      }
+      studyProgram.value = program;
       document.getElementById("student-class").value = user.class || "";
       document.getElementById("cohort").value = user.cohort || "";
       document.getElementById("gender").value = user.gender || "";
       document.getElementById("full-name").readOnly = true;
       document.getElementById("identity").readOnly = true;
-      document.getElementById("study-program").disabled = true;
       document.getElementById("student-class").readOnly = true;
       document.getElementById("cohort").readOnly = true;
       document.getElementById("gender").disabled = true;

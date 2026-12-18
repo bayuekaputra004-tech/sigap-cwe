@@ -47,11 +47,13 @@ $stockQuery = $pdo->prepare(
               WHERE t.id_jatah = q.id_jatah
                 AND t.status_pengajuan IN ('Menunggu', 'Disetujui')
             ) AS has_active_request
-     FROM jatah_mahasiswa q
-     JOIN seragam_katalog k ON k.id_seragam = q.id_seragam
+     FROM seragam_katalog k
+     LEFT JOIN jatah_mahasiswa q
+       ON q.id_seragam = k.id_seragam
+      AND q.id_mahasiswa = :student_id
+      AND q.tahun_ajaran = :year
      LEFT JOIN stok_seragam s ON s.id_seragam = k.id_seragam
-     WHERE q.id_mahasiswa = :student_id AND q.tahun_ajaran = :year
-       AND (k.jenis_kelamin = 'Unisex' OR k.jenis_kelamin = :gender)
+     WHERE k.jenis_kelamin = 'Unisex' OR k.jenis_kelamin = :gender
      ORDER BY k.nama_seragam, s.ukuran"
 );
 $stockQuery->execute([
@@ -63,7 +65,7 @@ $uniforms = [];
 foreach ($stockQuery->fetchAll() as $row) {
     $uniforms[] = [
         'stockId' => $row['id_stok'] === null ? null : (int) $row['id_stok'],
-        'quotaId' => (int) $row['id_jatah'],
+        'quotaId' => $row['id_jatah'] === null ? null : (int) $row['id_jatah'],
         'name' => $row['nama_seragam'],
         'type' => $row['jenis_seragam'],
         'size' => $row['ukuran'],
