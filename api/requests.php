@@ -18,7 +18,9 @@ if ($method === 'GET') {
             JOIN seragam_katalog k ON k.id_seragam = s.id_seragam
             ";
     if ($user['role'] === 'mahasiswa') {
-        $sql .= ' WHERE m.id_mahasiswa = :student_id';
+        $sql .= ' WHERE COALESCE(t.id_mahasiswa, q.id_mahasiswa) = :student_id';
+    } elseif ($user['role'] !== 'admin') {
+        respond(['error' => 'Akses tidak diizinkan.'], 403);
     }
     $sql .= ' ORDER BY t.tanggal_pengajuan DESC, t.id_transaksi DESC';
     $statement = $pdo->prepare($sql);
